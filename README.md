@@ -13,8 +13,9 @@ Written in pure Python with no external control binary required, allowing direct
 ### Quick Summary
 
 - **Boot / Resume**
-  - TV already ON → **Do nothing** (won't interrupt whatever is playing).
-  - TV OFF → **Wake via WoL** and automatically switch to your PC input (`target_input`, e.g., `hdmi3`).
+  - TV ON with an active source or built-in app → **Do nothing** (won't interrupt whatever is playing).
+  - TV ON but on an external `No Signal` screen (`Signal:No`) → **Switch directly to your PC input** (`target_input`, e.g., `hdmi3`).
+  - TV OFF → **Wake via WoL** and automatically switch to your PC input.
 - **Suspend / Hibernate / Poweroff**
   - TV on another active HDMI or built-in app (YouTube / Netflix) → **Leave TV ON**.
   - TV on PC input (`target_input`) or external `No Signal` → **Probe fallback input** (e.g., `hdmi1`):

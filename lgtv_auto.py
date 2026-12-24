@@ -107,6 +107,7 @@ class Config:
     poweroff_on_no_signal: bool = True
     switch_to_active_fallback_on_poweroff: bool = True
     switch_input_only_when_woken: bool = True
+    switch_input_on_no_signal_when_wake: bool = True
     skip_poweroff_on_reboot: bool = True
 
     connect_timeout: float = 1.5
@@ -189,6 +190,9 @@ class Config:
                 beh, "switch_to_active_fallback_on_poweroff", True
             ),
             switch_input_only_when_woken=_getbool(beh, "switch_input_only_when_woken", True),
+            switch_input_on_no_signal_when_wake=_getbool(
+                beh, "switch_input_on_no_signal_when_wake", True
+            ),
             skip_poweroff_on_reboot=_getbool(beh, "skip_poweroff_on_reboot", True),
             connect_timeout=_getfloat(tmo, "connect_timeout", 1.5),
             command_timeout=_getfloat(tmo, "command_timeout", 2.0),
@@ -817,14 +821,39 @@ class LGTVClient:
                 time.sleep(0.5)
 
         if state.power_on:
+            if state.app == self.cfg.target_app:
+                LOG.info(
+                    "TV is already ON [%s] on target input (%s, signal=%s)",
+                    state.resolved_host,
+                    self.cfg.target_input,
+                    state.signal,
+                )
+                return True
+
+            if self.cfg.switch_input_on_no_signal_when_wake and state.signal is False:
+                LOG.info(
+                    "TV is ON [%s] on %s with no signal (Signal=No); switching to %s",
+                    state.resolved_host,
+                    state.app,
+                    self.cfg.target_input,
+                )
+                return self._switch_to_target_input(dry_run=dry_run)
+
+            if not self.cfg.switch_input_only_when_woken:
+                LOG.info(
+                    "TV is already ON [%s] (app=%s); switching to %s per config",
+                    state.resolved_host,
+                    state.app,
+                    self.cfg.target_input,
+                )
+                return self._switch_to_target_input(dry_run=dry_run)
+
             LOG.info(
                 "TV is already ON [%s] (app=%s, signal=%s); leaving current input untouched",
                 state.resolved_host,
                 state.app,
                 state.signal,
             )
-            if not self.cfg.switch_input_only_when_woken and state.app != self.cfg.target_app:
-                return self._switch_to_target_input(dry_run=dry_run)
             return True
 
         if dry_run:
