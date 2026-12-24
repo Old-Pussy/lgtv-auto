@@ -1,0 +1,50 @@
+# LG webOS TV 自动化配置模板
+# 复制本文件为 lgtv-auto.conf（或直接编辑安装后的 /etc/lgtv-auto.conf）并填入你的电视信息。
+# 电视端开启方式：所有设置 -> 高亮「网络/连接」菜单（不要点进去）-> 遥控器快速按 82888 -> 开启网络 IP 控制与网络唤醒并生成 8 位代码。
+
+[tv]
+# 电视局域网 IP（强烈建议在路由器中为电视有线 MAC 绑定静态 DHCP）
+host = 192.168.1.100
+# 电视 MAC 地址（强烈建议用有线网口 MAC，用于 Wake-on-LAN 与 ARP 兜底）
+mac = AA:BB:CC:DD:EE:FF
+# LG 电视 IP 控制 8 位加密代码（注意区分数字 0 与大写字母 O）
+keycode = XXXXXXXX
+# LG IP Control TCP 端口，默认 9761
+port = 9761
+# 局域网子网广播地址（例如 192.168.1.0/24 填 192.168.1.255，用于 WoL）
+wol_broadcast = 192.168.1.255
+wol_port = 9
+# 本机所接的电视输入源（可选：hdmi1, hdmi2, hdmi3, hdmi4, dtv, atv, cadtv, catv, av, component）
+target_input = hdmi3
+# 可选：自定义对应的 webOS App ID；留空则自动由 target_input 推导（如 hdmi3 -> com.webos.app.hdmi3）
+target_app =
+# 快捷键 `lgtv-auto toggle-input` 轮询切换的输入源列表（逗号分隔，首项建议为本机所接端口）
+toggle_inputs = hdmi3, hdmi1
+# 当配置的 host 连不通时，自动通过 /proc/net/arp 按 MAC 反查最新 IP
+arp_fallback = true
+
+[behavior]
+# 关机/休眠时允许关闭电视的条件（满足其一即关电视）：
+# 1. 当前输出为本机所接输入源（target_input / target_app）
+poweroff_on_target_app = true
+# 2. 当前外接输入无信号（Signal:No）；电视内置 App（如 YouTube/Netflix）无 Signal 字段，不会被误关
+poweroff_on_no_signal = true
+# 休眠/关机原本准备关电视时，先检测备选输入源是否有信号：若有信号则切换到该信号而不关闭电视
+switch_to_active_fallback_on_poweroff = true
+# 可选：休眠/关机时优先检测的备选输入源（逗号分隔，如 hdmi1）；留空则自动使用 toggle_inputs 中除 target_input 外的端口
+fallback_inputs =
+# 开机/唤醒时：仅当电视原本关机、由本机 WoL 唤醒后切到 target_input；
+# 若电视原本已处于开机状态，保持当前输入源不动
+switch_input_only_when_woken = true
+# 仅关机（poweroff/halt）和休眠时关电视；系统重启（reboot）时不关电视
+skip_poweroff_on_reboot = true
+
+[timeouts]
+connect_timeout = 1.5
+command_timeout = 2.0
+network_wait_timeout = 20.0
+wake_timeout = 25.0
+input_switch_retries = 4
+input_switch_retry_delay = 1.5
+# 切到备选输入源后等待 HDMI 信号锁定的最长检测时间（秒）；建议 <= 3.0 以留足 systemd 5 秒休眠抑制窗口
+fallback_probe_timeout = 2.5

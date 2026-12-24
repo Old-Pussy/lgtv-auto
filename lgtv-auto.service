@@ -1,0 +1,15 @@
+[Unit]
+Description=LG TV Auto Power Control (Boot / Shutdown / Sleep / Wake)
+After=network-online.target NetworkManager.service dbus.service systemd-logind.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/lgtv-auto/lgtv_auto.py --config /etc/lgtv-auto.conf daemon
+ExecStop=/usr/local/lib/lgtv-auto/lgtv_auto.py --config /etc/lgtv-auto.conf shutdown-hook
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

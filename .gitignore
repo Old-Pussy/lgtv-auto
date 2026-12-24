@@ -1,0 +1,12 @@
+# 个人配置文件（包含 IP / MAC / Keycode），切勿提交到公开仓库
+lgtv-auto.conf
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.venv/
+
+# Arch Linux makepkg 构建产物
+pkg/
+src/
+*.pkg.tar.*
