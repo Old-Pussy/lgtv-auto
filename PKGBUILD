@@ -8,7 +8,7 @@
 # and regenerate checksums with `updpkgsums`.
 
 pkgname=lgtv-auto
-pkgver=1.1.0
+pkgver=1.1.1
 pkgrel=1
 pkgdesc='Linux systemd & hotkey power/input automation for LG webOS TVs over encrypted IP Control'
 arch=('any')
@@ -21,7 +21,7 @@ depends=(
     'systemd'
 )
 optdepends=(
-    'networkmanager: waits for network-online.target on boot and handles sleep sequencing'
+    'iputils: fast ICMP gateway reachability check after resume (TCP fallback used if absent)'
 )
 backup=('etc/lgtv-auto.conf')
 install='lgtv-auto.install'

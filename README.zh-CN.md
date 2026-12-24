@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-适用于使用 `systemd` + `NetworkManager` 的 Linux 桌面（Arch Linux / Fedora / Ubuntu 等）与支持加密 IP Control（2018+ webOS）的 LG 电视（如 C1 / C2 / C3 / C4 / G3 等）。
+适用于使用 `systemd` 的 Linux 桌面（兼容 `NetworkManager`、`systemd-networkd`、`dhcpcd`、`iwd` 等常见网络管理器，适用于 Arch Linux / Fedora / Ubuntu 等）与支持加密 IP Control（2018+ webOS）的 LG 电视（如 C1 / C2 / C3 / C4 / G3 等）。
 
 不依赖外部二进制，纯 Python 直接实现 LG 加密 IP Control 协议（TCP `9761` + AES-128）与 Wake-on-LAN，可精确读取电视当前输入源与信号状态（`CURRENT_APP`）。
 
@@ -24,11 +24,11 @@
 - **桌面热键**（`lgtv-auto toggle-input`）→ 一键在 `hdmi3` ⇄ `hdmi1` 之间往返切换（约 15 ms，免 `sudo`）。
 
 <details>
-<summary>底层实现机制（systemd / NetworkManager）</summary>
+<summary>底层实现机制（systemd / 网络栈兼容）</summary>
 
 - **休眠前**：常驻守护进程持有 `systemd-logind` 的 `sleep` 延迟抑制器，在 `PrepareForSleep(true)` 阶段趁有线网卡仍处于活动状态完成探测与控制。
-- **唤醒后**：监听 `PrepareForSleep(false)`，等待网卡 `carrier=1` 且局域网网关/电视真实可达后再检测状态，避免网卡未协商完毕导致误判。
-- **关机与重启区分**：通过 `ExecStop` 在 `NetworkManager.service` 停止前执行，并检查 `systemctl list-jobs`，仅在 `poweroff.target` / `halt.target` 时动作，自动跳过 `reboot.target`。
+- **唤醒后**：监听 `PrepareForSleep(false)`，直接通过内核接口等待网卡 `carrier=1` 且局域网网关/电视真实可达后再检测状态，不依赖特定网络管理器。
+- **关机与重启区分**：通过 `ExecStop` 排在常见网络服务（`network.target`、`NetworkManager`、`systemd-networkd`、`dhcpcd`、`iwd`）停止之前执行，并检查 `systemctl list-jobs`，仅在 `poweroff.target` / `halt.target` 时动作，自动跳过 `reboot.target`。
 
 </details>
 

@@ -1,6 +1,6 @@
 [Unit]
 Description=LG TV Auto Power Control (Boot / Shutdown / Sleep / Wake)
-After=network-online.target NetworkManager.service dbus.service systemd-logind.service
+After=network.target network-online.target NetworkManager.service systemd-networkd.service dhcpcd.service iwd.service dbus.service systemd-logind.service
 Wants=network-online.target
 
 [Service]

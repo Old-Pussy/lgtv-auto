@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Automated power and input synchronization between a Linux desktop (`systemd` + `NetworkManager`) and 2018+ LG webOS TVs (e.g., C1 / C2 / C3 / C4 / G3) over LG's encrypted IP Control protocol (TCP port `9761` + AES-128) and Wake-on-LAN.
+Automated power and input synchronization between a Linux desktop (`systemd`, compatible with `NetworkManager`, `systemd-networkd`, `dhcpcd`, `iwd`, etc.) and 2018+ LG webOS TVs (e.g., C1 / C2 / C3 / C4 / G3) over LG's encrypted IP Control protocol (TCP port `9761` + AES-128) and Wake-on-LAN.
 
 Written in pure Python with no external control binary required, allowing direct inspection of the TV's current input and signal state (`CURRENT_APP`) before powering it off.
 
@@ -24,11 +24,11 @@ Written in pure Python with no external control binary required, allowing direct
 - **Desktop Hotkey** (`lgtv-auto toggle-input`) → One-key toggle between `hdmi3` ⇄ `hdmi1` (~15 ms, passwordless).
 
 <details>
-<summary>How it integrates with systemd &amp; NetworkManager</summary>
+<summary>How it integrates with systemd &amp; Linux networking</summary>
 
 - **Suspend / Hibernate**: Holds a `systemd-logind` `sleep` delay inhibitor and runs on `PrepareForSleep(true)` while the wired NIC is still active.
-- **Resume**: Listens for `PrepareForSleep(false)` and waits until the NIC reports `carrier=1` and the LAN gateway/TV is genuinely reachable before probing.
-- **Poweroff vs. Reboot**: Runs in `ExecStop` before `NetworkManager.service` stops and inspects `systemctl list-jobs` to trigger only on `poweroff.target` / `halt.target`.
+- **Resume**: Listens for `PrepareForSleep(false)` and waits until the NIC reports `carrier=1` and the LAN gateway/TV is genuinely reachable before probing—independent of which network manager you use.
+- **Poweroff vs. Reboot**: Runs in `ExecStop` ordered before network services (`network.target`, `NetworkManager`, `systemd-networkd`, `dhcpcd`, `iwd`) stop, and inspects `systemctl list-jobs` to trigger only on `poweroff.target` / `halt.target`.
 
 </details>
 
