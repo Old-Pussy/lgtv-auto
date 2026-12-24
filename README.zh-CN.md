@@ -126,6 +126,7 @@ journalctl -u lgtv-auto.service -n 50 --no-pager
 
 ### 常见问题
 
+- **电视自定义 HDMI 名称 / PC 模式图标被重置**：LG webOS 电视使用传统 `INPUT_SELECT hdmiX` 指令切输入源时可能会重置用户自定义的端口名称。本项目默认（`input_switch_method = auto`）对 `hdmi1`～`hdmi4` 改用 `APP_LAUNCH com.webos.app.hdmiX` 切换以保留自定义名称与图标，仅在极少数机型不接受时自动回退至 `INPUT_SELECT`。
 - **`TV closed connection without response`**：通常是 Keycode 填错（尤其是把数字 `0` 写成了字母 `O`）或电视里重新点了「产生代码」导致旧码失效。
 - **为什么不用 `/usr/lib/systemd/system-sleep/`？**：使用 `NetworkManager` 时，`system-sleep` 钩子往往在网卡已休眠断网后才执行。本方案通过 `systemd-logind` 的 `sleep` 延迟抑制器在 `PrepareForSleep(true)` 瞬间发包，避免断网竞态。
 - **电视偶发 9761 端口无响应**：LG webOS 后台 IP 控制服务偶发假死时，遥控器关机只是待机，拔掉电视电源等待 1 分钟再插电冷重启即可恢复。

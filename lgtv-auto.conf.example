@@ -40,6 +40,10 @@ switch_input_only_when_woken = true
 switch_input_on_no_signal_when_wake = true
 # 仅关机（poweroff/halt）和休眠时关电视；系统重启（reboot）时不关电视
 skip_poweroff_on_reboot = true
+# 切换输入源协议方式（auto / app_launch / input_select）：
+# 默认 auto：HDMI1~4 优先使用 APP_LAUNCH com.webos.app.hdmiX（保留电视端自定义名称与 PC 模式图标），
+# 若电视返回非 OK 则自动回退到 INPUT_SELECT；非 HDMI 接口继续使用 INPUT_SELECT
+input_switch_method = auto
 
 [timeouts]
 connect_timeout = 1.5

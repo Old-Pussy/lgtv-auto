@@ -46,6 +46,9 @@ VALID_INPUTS = (
     "component",
 )
 
+HDMI_INPUTS = ("hdmi1", "hdmi2", "hdmi3", "hdmi4")
+VALID_SWITCH_METHODS = ("auto", "app_launch", "input_select")
+
 INPUT_TO_APP = {
     "hdmi1": "com.webos.app.hdmi1",
     "hdmi2": "com.webos.app.hdmi2",
@@ -109,6 +112,7 @@ class Config:
     switch_input_only_when_woken: bool = True
     switch_input_on_no_signal_when_wake: bool = True
     skip_poweroff_on_reboot: bool = True
+    input_switch_method: str = "auto"
 
     connect_timeout: float = 1.5
     command_timeout: float = 2.0
@@ -172,6 +176,17 @@ class Config:
         else:
             fallback_inputs = tuple(inp for inp in toggle_inputs if inp != target_input)
 
+        switch_method = (
+            beh.get("input_switch_method", fallback="auto").strip().lower()
+            if beh is not None
+            else "auto"
+        )
+        if switch_method not in VALID_SWITCH_METHODS:
+            raise ValueError(
+                f"Invalid behavior.input_switch_method {switch_method!r}; "
+                f"valid choices: {', '.join(VALID_SWITCH_METHODS)}"
+            )
+
         return cls(
             host=host,
             mac=mac,
@@ -194,6 +209,7 @@ class Config:
                 beh, "switch_input_on_no_signal_when_wake", True
             ),
             skip_poweroff_on_reboot=_getbool(beh, "skip_poweroff_on_reboot", True),
+            input_switch_method=switch_method,
             connect_timeout=_getfloat(tmo, "connect_timeout", 1.5),
             command_timeout=_getfloat(tmo, "command_timeout", 2.0),
             network_wait_timeout=_getfloat(tmo, "network_wait_timeout", 20.0),
@@ -503,6 +519,51 @@ class LGTVClient:
             if input_to_app_id(inp) != state.app
         )
 
+    def _switch_commands_for_input(self, input_name: str) -> list[str]:
+        """
+        Build ordered IP Control command(s) for switching to `input_name`.
+        In 'auto' mode, HDMI1-4 prefer APP_LAUNCH (preserves custom HDMI labels/PC mode)
+        with automatic fallback to INPUT_SELECT if the TV rejects APP_LAUNCH.
+        """
+        target = input_name.strip().lower()
+        app_cmd = f"APP_LAUNCH {input_to_app_id(target)}"
+        sel_cmd = f"INPUT_SELECT {target}"
+        method = self.cfg.input_switch_method
+        if method == "input_select":
+            return [sel_cmd]
+        if method == "app_launch":
+            return [app_cmd]
+        # auto: prefer APP_LAUNCH for HDMI1-4, INPUT_SELECT for tuner/analog inputs
+        if target in HDMI_INPUTS:
+            return [app_cmd, sel_cmd]
+        return [sel_cmd]
+
+    def _switch_input_on_socket(
+        self,
+        sock: socket.socket,
+        input_name: str,
+    ) -> tuple[bool, str, str]:
+        """
+        Send input-switch command(s) on an open socket.
+        Returns (ok, command_used, last_response).
+        """
+        cmds = self._switch_commands_for_input(input_name)
+        last_cmd = cmds[0]
+        last_resp = ""
+        for idx, cmd in enumerate(cmds):
+            last_cmd = cmd
+            last_resp = self._send_on_socket(sock, cmd)
+            if last_resp.strip() == "OK":
+                return True, cmd, last_resp
+            if idx + 1 < len(cmds):
+                LOG.warning(
+                    "%s returned %r; falling back to %s",
+                    cmd,
+                    last_resp,
+                    cmds[idx + 1],
+                )
+        return False, last_cmd, last_resp
+
     def _probe_fallback_input(
         self,
         sock: socket.socket,
@@ -514,9 +575,9 @@ class LGTVClient:
         Returns (has_active_signal, active_socket).
         """
         expected_app = input_to_app_id(candidate)
-        resp = self._send_on_socket(sock, f"INPUT_SELECT {candidate}")
-        if resp.strip() != "OK":
-            LOG.warning("Fallback INPUT_SELECT %s returned %r; skipping candidate", candidate, resp)
+        ok, cmd_used, resp = self._switch_input_on_socket(sock, candidate)
+        if not ok:
+            LOG.warning("Fallback %s returned %r; skipping candidate", cmd_used, resp)
             return False, sock
 
         probe_start = time.monotonic()
@@ -655,15 +716,23 @@ class LGTVClient:
                 f"Invalid input {target!r}; valid choices: {', '.join(VALID_INPUTS)}"
             )
         if dry_run:
-            LOG.info("[DRY-RUN] Would switch TV input to %s", target)
+            LOG.info(
+                "[DRY-RUN] Would switch TV input to %s via %s",
+                target,
+                self._switch_commands_for_input(target)[0],
+            )
             return True
 
-        resp, host = self.send_command(f"INPUT_SELECT {target}")
-        if resp.strip() != "OK":
-            LOG.error("INPUT_SELECT %s returned %r", target, resp)
-            return False
-        LOG.info("Switched TV [%s] input to %s", host, target)
-        return True
+        sock, host = self._open_socket()
+        try:
+            ok, cmd_used, resp = self._switch_input_on_socket(sock, target)
+            if not ok:
+                LOG.error("%s returned %r", cmd_used, resp)
+                return False
+            LOG.info("Switched TV [%s] input to %s (%s)", host, target, cmd_used)
+            return True
+        finally:
+            sock.close()
 
     def toggle_input(
         self,
@@ -696,25 +765,27 @@ class LGTVClient:
             next_input = choose_next_toggle_input(state.app, cycle)
             if dry_run:
                 LOG.info(
-                    "[DRY-RUN] Would toggle TV [%s] input: %s -> %s (cycle=%s, %.1fms)",
+                    "[DRY-RUN] Would toggle TV [%s] input: %s -> %s via %s (cycle=%s, %.1fms)",
                     host,
                     state.app,
                     next_input,
+                    self._switch_commands_for_input(next_input)[0],
                     ",".join(cycle),
                     (time.monotonic() - t0) * 1000,
                 )
                 return True
 
-            resp = self._send_on_socket(sock, f"INPUT_SELECT {next_input}")
+            ok, cmd_used, resp = self._switch_input_on_socket(sock, next_input)
             elapsed_ms = (time.monotonic() - t0) * 1000
-            if resp.strip() != "OK":
-                LOG.error("INPUT_SELECT %s returned %r (%.1fms)", next_input, resp, elapsed_ms)
+            if not ok:
+                LOG.error("%s returned %r (%.1fms)", cmd_used, resp, elapsed_ms)
                 return False
             LOG.info(
-                "Toggled TV [%s] input: %s -> %s (%.1fms)",
+                "Toggled TV [%s] input: %s -> %s via %s (%.1fms)",
                 host,
                 state.app,
                 next_input,
+                cmd_used,
                 elapsed_ms,
             )
             return True
@@ -912,29 +983,41 @@ class LGTVClient:
 
     def _switch_to_target_input(self, dry_run: bool = False) -> bool:
         if dry_run:
-            LOG.info("[DRY-RUN] Would switch TV input to %s", self.cfg.target_input)
+            LOG.info(
+                "[DRY-RUN] Would switch TV input to %s via %s",
+                self.cfg.target_input,
+                self._switch_commands_for_input(self.cfg.target_input)[0],
+            )
             return True
 
-        cmd = f"INPUT_SELECT {self.cfg.target_input}"
         for attempt in range(1, self.cfg.input_switch_retries + 1):
             try:
-                resp, host = self.send_command(cmd)
-                if resp.strip() == "OK":
-                    LOG.info("Switched TV [%s] input to %s", host, self.cfg.target_input)
+                sock, host = self._open_socket()
+                try:
+                    ok, cmd_used, resp = self._switch_input_on_socket(sock, self.cfg.target_input)
+                finally:
+                    sock.close()
+                if ok:
+                    LOG.info(
+                        "Switched TV [%s] input to %s (%s)",
+                        host,
+                        self.cfg.target_input,
+                        cmd_used,
+                    )
                     return True
                 LOG.warning(
                     "Attempt %d/%d: %s returned %r",
                     attempt,
                     self.cfg.input_switch_retries,
-                    cmd,
+                    cmd_used,
                     resp,
                 )
             except (OSError, LGTVError) as exc:
                 LOG.warning(
-                    "Attempt %d/%d: %s failed: %s",
+                    "Attempt %d/%d: switch to %s failed: %s",
                     attempt,
                     self.cfg.input_switch_retries,
-                    cmd,
+                    self.cfg.target_input,
                     exc,
                 )
             if attempt < self.cfg.input_switch_retries:

@@ -126,6 +126,7 @@ journalctl -u lgtv-auto.service -n 50 --no-pager
 
 ### Common Issues
 
+- **Custom HDMI labels / PC Mode icon getting reset**: On LG webOS TVs, the legacy `INPUT_SELECT hdmiX` command can overwrite custom input labels. By default (`input_switch_method = auto`), `lgtv-auto` switches `hdmi1`–`hdmi4` via `APP_LAUNCH com.webos.app.hdmiX` to preserve custom names and icons, falling back to `INPUT_SELECT` automatically if a TV does not accept `APP_LAUNCH`.
 - **`TV closed connection without response`**: Usually caused by a mismatched keycode (commonly confusing digit `0` with capital letter `O`) or accidentally clicking *Generate Keycode* again on the TV.
 - **Why not `/usr/lib/systemd/system-sleep/`?**: With `NetworkManager`, `system-sleep` hooks typically run after `NetworkManager` has already put the network interface to sleep. Holding a `systemd-logind` `sleep` delay inhibitor allows `lgtv-auto` to query and power off the TV in ~15 ms upon `PrepareForSleep(true)` before the link goes down.
 - **Port `9761` occasionally stops responding**: LG webOS's background IP Control daemon can occasionally hang; a normal remote power-off only enters standby. Unplugging the TV from wall power for 60 seconds performs a cold reset and restores it.
