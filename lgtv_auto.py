@@ -120,7 +120,7 @@ class Config:
     wake_timeout: float = 25.0
     input_switch_retries: int = 4
     input_switch_retry_delay: float = 1.5
-    fallback_probe_timeout: float = 2.5
+    fallback_probe_timeout: float = 1.0
 
     @classmethod
     def load(cls, path: str) -> "Config":
@@ -216,7 +216,7 @@ class Config:
             wake_timeout=_getfloat(tmo, "wake_timeout", 25.0),
             input_switch_retries=_getint(tmo, "input_switch_retries", 4),
             input_switch_retry_delay=_getfloat(tmo, "input_switch_retry_delay", 1.5),
-            fallback_probe_timeout=_getfloat(tmo, "fallback_probe_timeout", 2.5),
+            fallback_probe_timeout=_getfloat(tmo, "fallback_probe_timeout", 1.0),
         )
 
 
@@ -585,7 +585,10 @@ class LGTVClient:
         last_state: Optional[TVState] = None
 
         while time.monotonic() < deadline:
-            time.sleep(0.3)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.25, remaining))
             try:
                 raw_app = self._send_on_socket(sock, "CURRENT_APP")
             except OSError:

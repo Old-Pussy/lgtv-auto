@@ -18,9 +18,9 @@ Written in pure Python with no external control binary required, allowing direct
   - TV OFF → **Wake via WoL** and automatically switch to your PC input.
 - **Suspend / Hibernate / Poweroff**
   - TV on another active HDMI or built-in app (YouTube / Netflix) → **Leave TV ON**.
-  - TV on PC input (`target_input`) or external `No Signal` → **Probe fallback input** (e.g., `hdmi1`):
-    - Fallback has active signal (`Signal:Yes`) → **Switch to fallback and keep TV ON**.
-    - No active fallback signal → **Power off TV**.
+  - TV on PC input (`target_input`) or external `No Signal` → **Switch to fallback input** (e.g., `hdmi1`) and check its signal (up to `fallback_probe_timeout`, default `1.0 s`):
+    - Active signal (`Signal:Yes`) → **Stay on that input and keep TV ON**.
+    - No signal (`Signal:No`) → **Power off TV**. *(Set `switch_to_active_fallback_on_poweroff = false` to power off immediately without switching.)*
 - **Reboot** → **Skipped** (TV stays on so you can see boot/BIOS screens).
 - **Desktop Hotkey** (`lgtv-auto toggle-input`) → One-key toggle between `hdmi3` ⇄ `hdmi1` (~15 ms, passwordless).
 
@@ -126,6 +126,7 @@ journalctl -u lgtv-auto.service -n 50 --no-pager
 
 ### Common Issues
 
+- **Why does the TV briefly switch to the fallback HDMI (e.g., `HDMI1`) before powering off when it has no signal?**: LG's IP Control protocol (port `9761`) only exposes `Signal:Yes/No` for the currently active input, and many powered-off/sleeping devices still keep HDMI Hot Plug asserted (`Hot plug:Connected Signal:No`), so the TV must switch to that port for up to `fallback_probe_timeout` (default `1.0 s`) to verify whether video is actually present. To skip this check and power off directly (~15 ms), set `switch_to_active_fallback_on_poweroff = false` in `/etc/lgtv-auto.conf`.
 - **Custom HDMI labels / PC Mode icon getting reset**: On LG webOS TVs, the legacy `INPUT_SELECT hdmiX` command can overwrite custom input labels. By default (`input_switch_method = auto`), `lgtv-auto` switches `hdmi1`–`hdmi4` via `APP_LAUNCH com.webos.app.hdmiX` to preserve custom names and icons, falling back to `INPUT_SELECT` automatically if a TV does not accept `APP_LAUNCH`.
 - **`TV closed connection without response`**: Usually caused by a mismatched keycode (commonly confusing digit `0` with capital letter `O`) or accidentally clicking *Generate Keycode* again on the TV.
 - **Why not `/usr/lib/systemd/system-sleep/`?**: With `NetworkManager`, `system-sleep` hooks typically run after `NetworkManager` has already put the network interface to sleep. Holding a `systemd-logind` `sleep` delay inhibitor allows `lgtv-auto` to query and power off the TV in ~15 ms upon `PrepareForSleep(true)` before the link goes down.

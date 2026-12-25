@@ -52,5 +52,5 @@ network_wait_timeout = 20.0
 wake_timeout = 25.0
 input_switch_retries = 4
 input_switch_retry_delay = 1.5
-# 切到备选输入源后等待 HDMI 信号锁定的最长检测时间（秒）；建议 <= 3.0 以留足 systemd 5 秒休眠抑制窗口
-fallback_probe_timeout = 2.5
+# 切到备选输入源后等待 HDMI 信号锁定的最长检测时间（秒）；建议 1.0 ~ 2.5（不要超过 systemd 默认 5 秒休眠抑制窗口）
+fallback_probe_timeout = 1.0

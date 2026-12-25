@@ -8,7 +8,7 @@
 # and regenerate checksums with `updpkgsums`.
 
 pkgname=lgtv-auto
-pkgver=1.1.3
+pkgver=1.1.4
 pkgrel=1
 pkgdesc='Linux systemd & hotkey power/input automation for LG webOS TVs over encrypted IP Control'
 arch=('any')

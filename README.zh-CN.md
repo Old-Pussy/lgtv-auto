@@ -18,9 +18,9 @@
   - 电视处于关机 → **有线 WoL 唤醒**，启动就绪后自动切到本机输入源。
 - **休眠 / 关机**
   - 电视正在使用其他有信号的 HDMI 或内置 App（YouTube / Netflix 等）→ **保持开机不动**。
-  - 电视在本机输入源（`hdmi3`）或外接无信号 → **先探测备选源**（如 `hdmi1`）：
-    - 备选源有信号（`Signal:Yes`）→ **切到该源并保持开机**。
-    - 备选源无信号或未接 → **关闭电视**。
+  - 电视在本机输入源（`hdmi3`）或外接无信号 → **先切到备选源**（如 `hdmi1`）并检测其信号（最长等待 `fallback_probe_timeout`，默认 `1.0` 秒）：
+    - 检测到有信号（`Signal:Yes`）→ **留在该输入源并保持开机**。
+    - 无信号或未接（`Signal:No`）→ **关闭电视**。*（如不希望无信号时短暂切过去，可将 `switch_to_active_fallback_on_poweroff` 设为 `false` 直接关机。）*
 - **重启（Reboot）** → **直接跳过**（不关电视，方便查看 BIOS / 引导画面）。
 - **桌面热键**（`lgtv-auto toggle-input`）→ 一键在 `hdmi3` ⇄ `hdmi1` 之间往返切换（约 15 ms，免 `sudo`）。
 
@@ -126,6 +126,7 @@ journalctl -u lgtv-auto.service -n 50 --no-pager
 
 ### 常见问题
 
+- **备选输入源（如 `HDMI1`）无信号时，为什么电视会先短暂切过去再关机？**：LG 9761 端口的 `CURRENT_APP` 只能查询当前正在显示的那一路输入是否有信号，且不少关机/睡眠设备仍会保持 HDMI 热插拔电平（`Hot plug:Connected Signal:No`），因此必须切过去等待最多 `fallback_probe_timeout`（默认 `1.0` 秒）确认无画面后再关机。如果更倾向直接关机而不闪烁，可在 `/etc/lgtv-auto.conf` 中设置 `switch_to_active_fallback_on_poweroff = false`（约 15 ms 直接关电视）。
 - **电视自定义 HDMI 名称 / PC 模式图标被重置**：LG webOS 电视使用传统 `INPUT_SELECT hdmiX` 指令切输入源时可能会重置用户自定义的端口名称。本项目默认（`input_switch_method = auto`）对 `hdmi1`～`hdmi4` 改用 `APP_LAUNCH com.webos.app.hdmiX` 切换以保留自定义名称与图标，仅在极少数机型不接受时自动回退至 `INPUT_SELECT`。
 - **`TV closed connection without response`**：通常是 Keycode 填错（尤其是把数字 `0` 写成了字母 `O`）或电视里重新点了「产生代码」导致旧码失效。
 - **为什么不用 `/usr/lib/systemd/system-sleep/`？**：使用 `NetworkManager` 时，`system-sleep` 钩子往往在网卡已休眠断网后才执行。本方案通过 `systemd-logind` 的 `sleep` 延迟抑制器在 `PrepareForSleep(true)` 瞬间发包，避免断网竞态。
